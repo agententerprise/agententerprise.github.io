@@ -2,227 +2,209 @@
     const theme = localStorage.theme
     if (theme === "light" || theme === "dark")
       document.documentElement.dataset.theme = theme
-  </script>  <link rel="stylesheet" href="/_astro/Layout.RuQ7iKYw.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head> <body> <header class="prism-header"> <div class="container"> <nav class="prism-nav" aria-label="Main"> <a class="wordmark" href="/">AgentEnterprise</a> <div class="nav-links"> <a class="nav-link" href="/architectures">Architectures</a><a class="nav-link" href="/slms">SLMs</a><a class="nav-link" href="/proof-points">Proof Points</a><a class="nav-link" href="/blog">Blog</a><a class="nav-link" href="/about">About</a> </div> </nav> </div> </header>  <main class="detail-page"> <header class="detail-header"> <nav class="breadcrumbs" aria-label="Breadcrumb"> <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/architectures">Architectures</a> <span aria-hidden="true">/</span> <span aria-current="page">Managed Open Models in the Cloud</span> </nav> <div class="detail-title-row"> <h1>Managed Open Models in the Cloud</h1>  </div> <p class="detail-lead">How open-source models can be set up as a managed service on Azure, GCP, or AWS — without operating GPU hosts yourself</p>  <div class="detail-stack"> <span class="stack-pill">Azure AI Foundry</span><span class="stack-pill">Vertex AI</span><span class="stack-pill">Amazon Bedrock</span><span class="stack-pill">SageMaker</span> </div> </header> <article class="detail-content">  <p>Open model files are free to download. So the cost is only hosting: the
-GPUs, the scaling, keeping it running. A managed service means you pay
-the vendor for hosting, and you just call an API. This page is about
-choosing that well — which cloud, which deployment model, and what you
-give up.</p>
-<p>Prices below are list prices checked on <strong>31 December 2026</strong> (US East /
-US regions, USD per 1M tokens). They change. The cost model is the
-durable part; re-run it with the day’s prices before you commit.</p>
-<h2 id="tldr">TL;DR<a data-heading-anchor="" href="#tldr" aria-label="Link to this section" tabindex="-1"></a></h2>
+  </script>  <link rel="stylesheet" href="/_astro/Layout.RuQ7iKYw.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head> <body> <header class="prism-header"> <div class="container"> <nav class="prism-nav" aria-label="Main"> <a class="wordmark" href="/">AgentEnterprise</a> <div class="nav-links"> <a class="nav-link" href="/architectures">Architectures</a><a class="nav-link" href="/slms">SLMs</a><a class="nav-link" href="/proof-points">Proof Points</a><a class="nav-link" href="/blog">Blog</a><a class="nav-link" href="/about">About</a> </div> </nav> </div> </header>  <main class="detail-page"> <header class="detail-header"> <nav class="breadcrumbs" aria-label="Breadcrumb"> <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/architectures">Architectures</a> <span aria-hidden="true">/</span> <span aria-current="page">Managed Open Models in the Cloud</span> </nav> <div class="detail-title-row"> <h1>Managed Open Models in the Cloud</h1>  </div> <p class="detail-lead">How to run open-source models as a managed service on Azure, GCP, or AWS — without operating GPU hosts yourself</p>  <div class="detail-stack"> <span class="stack-pill">Azure AI Foundry</span><span class="stack-pill">Vertex AI</span><span class="stack-pill">Amazon Bedrock</span><span class="stack-pill">SageMaker</span> </div> </header> <article class="detail-content">  <p>You can run an open-source model as a managed service on Azure, GCP,
+or AWS. You ask for an endpoint, you call it with an API, and the
+cloud runs the model for you. This page is about doing that well:
+which model, how to pay for it, how to scale it per application, and
+how to keep the endpoint inside your own virtual network. The
+pricing example is in the cost section. Adapt the numbers to your
+own volume.</p>
+<h2 id="why-open-source-models">Why open-source models<a data-heading-anchor="" href="#why-open-source-models" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>There are two reasons, and both matter.</p>
+<p>The first is that they are close enough now. A few years ago an
+open model was a compromise. You picked one because you needed
+portability or cost control, and you accepted that it would be
+worse than the closed frontier models on hard tasks. That trade-off
+has narrowed. On DeepSWE v1.1, which is 113 long software
+engineering tasks across 91 repositories, solved by an agent in an
+isolated environment, a 30-billion-parameter open model (Muse
+Glimmer 1.5) scores 74.1%, matching GPT-6 Astra exactly. On
+Terminal-Bench 4.1, which is 66 professional terminal tasks, the
+gap is still real: closed leaders score around 60–70%, open models
+are in the 28–35% range. So the honest summary is this: on focused
+coding and agent tasks, the best open models are in the same
+conversation as the closed ones. On hard, open-ended terminal work,
+the closed leaders still lead. Which of those two kinds of work you
+are doing is a question only your own evaluation can answer.</p>
+<p>The second reason is the token economics, and this one is not
+close. A closed model like Claude Sonnet costs about $2 per
+million input tokens and $10 per million output tokens. An open
+model like Llama 3.3 70B costs $0.72 each way on Bedrock, and
+gpt-oss-20b costs $0.07 and $0.30. On output tokens, which are
+the ones that dominate an agent’s bill because the model writes the
+work, that is roughly fourteen times cheaper for Llama and thirty
+times cheaper for gpt-oss. If your agent is writing a lot, the open
+model is not just cheaper. It is a different order of magnitude
+cheaper.</p>
+<p>The managed catalogs also carry Qwen and DeepSeek. They are fine
+models too. Check their licensing and data terms before you use
+them, as with any model. And because the weights are public and
+identical everywhere, what you test locally is what runs in the
+cloud. You can move clouds, or take the model home, at any time.
+That portability is not a nice-to-have. It is the reason to pick an
+open model over a closed one for anything that is not a pure
+frontier-reasoning workload.</p>
+<h2 id="what-managed-means">What managed means<a data-heading-anchor="" href="#what-managed-means" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>When you use a managed service, you pay only for hosting. The model
+itself is open and free to use. What you are buying is the GPU, the
+scaling, and the uptime. The vendor runs the model and the API. You
+keep the identity, the network, and the decisions.</p>
+<p>This is worth saying plainly because the marketing language around
+“managed AI” tends to blur the line. You are not buying the model.
+You are buying a server that runs the model, a load balancer in
+front of it, and a promise that it will be up. The model file is
+the same file you could download from Hugging Face and run on your
+own GPU. The managed service is the hosting layer, nothing more.</p>
+<p>There are two ways to pay for that hosting: per token and per hour.
+Both are covered in the cost section, with cloud-specific pricing
+and a worked example.</p>
+<h2 id="what-it-costs">What it costs<a data-heading-anchor="" href="#what-it-costs" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Prices checked 31 December 2026, US regions, per 1M tokens. They
+change. Re-check before every budget cycle.</p>
+<p><strong>Pay per token.</strong> You pay for each request, and nothing when you
+make no requests. The endpoint scales itself up and down. The trade
+is a slow first call after a quiet spell, a cold start, and a price
+that grows with every token, so steady, heavy traffic gets
+expensive.</p>
+<p><strong>Pay per hour.</strong> You reserve capacity that runs all the time, and
+you pay for it whether it is busy or idle. The trade is the
+opposite: predictable cost and no cold starts, but rent on an empty
+room overnight.</p>
+<p>How each cloud prices the two:</p>
 <ul>
-<li>Managed = you rent the endpoint, not the GPU. The vendor runs the
-model and the API; you own identity, networking, and governance.</li>
-<li>Serverless (pay per token) for spiky traffic; dedicated capacity
-(pay per hour) for steady load. The crossover is a calculation, not
-a rule — see the cost model below.</li>
-<li>Scale <strong>per application, not per platform.</strong> One deployment type
-cannot serve a chatty customer app and a nightly batch job well.</li>
-<li>Use cloud identity, not API keys. Use private networking, not public
-URLs.</li>
-<li>The endpoint lives inside your virtual network: private endpoint,
-private DNS, firewall rules, region pinning, cloud identity. The
-data stays inside your boundary, in the region you choose.</li>
-<li>This page is about open weights only, and about architecture — not
-self-hosting on VMs (that is the local architecture with a different
-address).</li>
+<li><strong>Azure.</strong> Pay-per-token endpoints scale themselves. Provisioned
+Throughput Units run about $1 per PTU-hour (global), $1.10 data
+zone, $2 regional. gpt-oss-120b is $0.15 / $0.60 per 1M
+tokens.</li>
+<li><strong>GCP.</strong> The managed API is per token at Google’s rate.
+Self-deployed endpoints bill a GPU hourly plus a management fee —
+about $3.37/hr for an A100 40GB, about $11.27/hr for an H100
+80GB. Llama 3.3 70B runs about $1.36/M blended.</li>
+<li><strong>AWS.</strong> Bedrock charges per token, with a Flex tier about 50%
+cheaper and a Priority tier at a 75% premium. Provisioned
+Throughput buys model units by the hour. Llama 3.3 70B is $0.72
+/ $0.72, gpt-oss-20b is $0.07 / $0.30, gpt-oss-120b is $0.15
+/ $0.60, Llama 4 Maverick 17B is $0.24 / $0.97, Llama 4 Scout
+17B is $0.17 / $0.66, Mistral Large 3 is $0.50 / $1.50, and
+DeepSeek v3.2 is $0.62 / $1.85.</li>
 </ul>
-<h2 id="cost-as-of-31-december-2026">Cost, as of 31 December 2026<a data-heading-anchor="" href="#cost-as-of-31-december-2026" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p>Three different billing shapes hide behind “managed”. Get the shape
-right first; the model price second.</p>
-<table>
-<thead>
-<tr>
-<th>Cloud</th>
-<th>Service</th>
-<th>Serverless (pay per token)</th>
-<th>Dedicated (pay per hour)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Azure</strong></td>
-<td>Microsoft Foundry</td>
-<td>Pay-as-you-go per token; scales automatically, no idle cost</td>
-<td>Provisioned Throughput Units: about <math><mrow><mn>1</mn><mi>p</mi><mi>e</mi><mi>r</mi><mi>P</mi><mi>T</mi><mi>U</mi><mo>−</mo><mi>h</mi><mi>o</mi><mi>u</mi><mi>r</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>g</mi><mi>l</mi><mi>o</mi><mi>b</mi><mi>a</mi><mi>l</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo></mrow></math>1.10 data zone, $2 regional; reservations discount</td>
-</tr>
-<tr>
-<td><strong>GCP</strong></td>
-<td>Vertex AI Model Garden</td>
-<td>Managed API per token; Google sets the rate for open weights</td>
-<td>Self-deployed endpoint on a GPU you pay for hourly, plus a management fee — about <math><mrow><mn>3.37</mn><mi>/</mi><mi>h</mi><mi>r</mi><mi>a</mi><mi>l</mi><mi>l</mi><mo>−</mo><mi>i</mi><mi>n</mi><mi>f</mi><mi>o</mi><mi>r</mi><mi>a</mi><mi>n</mi><mi>A</mi><mn>10040</mn><mi>G</mi><mi>B</mi><mo separator="true">,</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi></mrow></math>11.27/hr for an H100 80GB</td>
-</tr>
-<tr>
-<td><strong>AWS</strong></td>
-<td>Amazon Bedrock</td>
-<td>On-demand per token, plus Flex (about 50% cheaper) and Priority (75% premium) tiers</td>
-<td>Provisioned Throughput: model units billed hourly, for dedicated capacity and most fine-tuned models</td>
-</tr>
-</tbody>
-</table>
-<p>Open-weight list prices, input / output per 1M tokens:</p>
-<table>
-<thead>
-<tr>
-<th>Model</th>
-<th>Azure (Foundry, serverless)</th>
-<th>GCP (Vertex, managed API)</th>
-<th>AWS (Bedrock, on-demand)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>gpt-oss-120b</td>
-<td><math><mrow><mn>0.15</mn><mi>/</mi></mrow></math>0.60</td>
-<td>—</td>
-<td><math><mrow><mn>0.15</mn><mi>/</mi></mrow></math>0.60</td>
-</tr>
-<tr>
-<td>gpt-oss-20b</td>
-<td>—</td>
-<td>—</td>
-<td><math><mrow><mn>0.07</mn><mi>/</mi></mrow></math>0.30</td>
-</tr>
-<tr>
-<td>Llama 4 Maverick 17B</td>
-<td>—</td>
-<td>—</td>
-<td><math><mrow><mn>0.24</mn><mi>/</mi></mrow></math>0.97</td>
-</tr>
-<tr>
-<td>Llama 4 Scout 17B</td>
-<td>—</td>
-<td>—</td>
-<td><math><mrow><mn>0.17</mn><mi>/</mi></mrow></math>0.66</td>
-</tr>
-<tr>
-<td>Llama 3.3 70B</td>
-<td>—</td>
-<td>about $1.36 blended</td>
-<td><math><mrow><mn>0.72</mn><mi>/</mi></mrow></math>0.72</td>
-</tr>
-<tr>
-<td>Mistral Large 3</td>
-<td>—</td>
-<td>—</td>
-<td><math><mrow><mn>0.50</mn><mi>/</mi></mrow></math>1.50</td>
-</tr>
-<tr>
-<td>DeepSeek v3.2</td>
-<td>—</td>
-<td>—</td>
-<td><math><mrow><mn>0.62</mn><mi>/</mi></mrow></math>1.85</td>
-</tr>
-</tbody>
-</table>
-<p>Two things jump out. First, the same weights are not the same price
-everywhere: Llama 3.3 70B is about <math><mrow><mn>1.36</mn><mi>/</mi><mi>M</mi><mi>b</mi><mi>l</mi><mi>e</mi><mi>n</mi><mi>d</mi><mi>e</mi><mi>d</mi><mi>o</mi><mi>n</mi><mi>V</mi><mi>e</mi><mi>r</mi><mi>t</mi><mi>e</mi><mi>x</mi><mi>a</mi><mi>n</mi><mi>d</mi></mrow></math>0.72/M each way on Bedrock — roughly a 55% premium over dedicated
-inference providers on Google, and Bedrock’s own markup over those
-providers is larger still on some models. Second, batch pricing halves
-most rates on Bedrock (and exists on Azure too), so a nightly job and a
-live chat app should not share a billing path.</p>
-<h3 id="the-worked-example">The worked example<a data-heading-anchor="" href="#the-worked-example" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Take a mid-size deployment: 2 million tokens a day, split 60% input,
-40% output, traffic that spikes 8x during business hours and drops to
-near zero overnight.</p>
+<p>The same model is not the same price everywhere. Llama 3.3 70B is
+about $1.36/M blended on Vertex and $0.72/M each way on Bedrock.
+That difference is the managed layer’s margin. It is worth checking
+before you design around a catalog.</p>
+<h3 id="a-simple-example">A simple example<a data-heading-anchor="" href="#a-simple-example" aria-label="Link to this section" tabindex="-1"></a></h3>
+<p>Say you use 2 million tokens a day, 60% input and 40% output, with
+traffic that spikes during the day and drops near zero at night.
+This is a realistic profile for a customer-facing agent that is
+busy during business hours and quiet at night.</p>
 <ul>
-<li><strong>Serverless, Bedrock Llama 3.3 70B:</strong> 1.2M input + 0.8M output at
-<math><mrow><mn>0.72</mn><mi>/</mi><mi>M</mi><mo>=</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo></mrow></math>1.44/day, about $43/month**. No idle cost, cold
-starts on the first call after idle.</li>
-<li><strong>Serverless, Vertex Llama 3.3 70B:</strong> about **<math><mrow><mn>2.72</mn><mi>/</mi><mi>d</mi><mi>a</mi><mi>y</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo><mi>a</mi><mi>t</mi><mi>t</mi><mi>h</mi><mi>e</mi><mi>b</mi><mi>l</mi><mi>e</mi><mi>n</mi><mi>d</mi><mi>e</mi><mi>d</mi></mrow></math>1.36/M — the same workload, 1.9x the price, because of the
-managed-layer markup.</li>
-<li><strong>Dedicated, Vertex self-deployed A100:</strong> about <math><mrow><mn>3.37</mn><mi>/</mi><mi>h</mi><mi>r</mi><mo>=</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo></mrow></math>2,426/month before serving a single token**, and dedicated
-endpoints do not scale to zero. At $1.36/M you would need roughly
-<strong>59 million tokens a day, every day</strong>, just to break even with the
-managed API.</li>
+<li><strong>Pay per token on Bedrock, Llama 3.3 70B:</strong> about $1.44 a day,
+about $43 a month. No idle cost. First call after idle can be
+slow.</li>
+<li><strong>Pay per token on Vertex, same model:</strong> about $2.72 a day,
+because of the higher rate.</li>
+<li><strong>Pay per hour, a dedicated A100 on Vertex:</strong> about $3.37 an
+hour, about $2,426 a month before a single token is served. You
+would need roughly 59 million tokens a day, every day, just to
+match the per-token price.</li>
+<li><strong>For comparison, a closed model</strong> — Claude Sonnet at $2 / $10
+per 1M tokens, on the same 2 million tokens a day: about $10.40 a
+day, about $312 a month. The open model above costs $43 a
+month. Same work, roughly seven times cheaper, before you count
+the batch and Flex discounts that open models also get.</li>
 </ul>
-<p>The rule of thumb: dedicated capacity only pays when utilisation is
-high and steady. If your GPU sits idle overnight, you are paying rent
-on an empty room. Serverless wins until daily volume is in the tens of
-millions of tokens — then dedicated wins on cost and on latency
-(no cold starts).</p>
-<p>And the floor beneath all of this: a self-hosted 3090 costs
-electricity and patience, not rent. That is the local architecture’s
-whole argument. Managed is what you buy when you do not want to run
-GPUs; it should be priced against that, not against another cloud.</p>
-<h2 id="scaling-per-application-not-per-platform">Scaling: per application, not per platform<a data-heading-anchor="" href="#scaling-per-application-not-per-platform" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p>Scaling in a managed service is not one knob. It is three different
-mechanisms, and the right one depends on the application’s traffic
-shape. Deploy each application to its own endpoint, with its own
-scaling rule — do not run a spiky customer app and a nightly batch job
-off one deployment.</p>
+<p>The break-even between per-token and per-hour is not a fixed number.
+It depends on the model, the cloud, and your traffic pattern. As a
+rough guide: pay per token while use is low or uneven. Once use is
+high and steady day and night, reserved capacity tends to cost less
+and avoids cold starts.</p>
+<h2 id="scaling-one-answer-per-application">Scaling: one answer per application<a data-heading-anchor="" href="#scaling-one-answer-per-application" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Scaling is a choice per application, not per platform. Each
+application tends to do best with its own endpoint and its own
+rule.</p>
 <table>
 <thead>
 <tr>
-<th>Application shape</th>
-<th>Deployment</th>
-<th>Scaling rule</th>
-<th>What you trade</th>
+<th>Application</th>
+<th>Pay how</th>
+<th>How it scales</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Customer chat, bursts, latency matters</td>
-<td>Serverless / on-demand</td>
-<td>Vendor auto-scales; no replicas to manage</td>
-<td>Cold start after idle; per-token price at steady load</td>
+<td>Customer chat: bursts, latency matters</td>
+<td>Per token</td>
+<td>The vendor scales itself; accept a cold start after idle</td>
 </tr>
 <tr>
-<td>Steady throughput, predictable load</td>
-<td>Dedicated (PTU on Azure, Provisioned Throughput on Bedrock, self-deployed endpoint on Vertex)</td>
-<td>Fixed capacity, sized to peak; scale by adding units, not by waiting</td>
-<td>Pays when idle; no scale-to-zero</td>
+<td>Steady internal tool: busy all day</td>
+<td>Per hour</td>
+<td>Fixed capacity, sized to your peak; add units when latency slips</td>
 </tr>
 <tr>
-<td>Nightly batch, offline jobs</td>
+<td>Nightly batch: offline jobs</td>
 <td>Batch / Flex tier</td>
-<td>Submit a job; vendor runs it at a discount</td>
-<td>Results arrive later; no real-time guarantee</td>
+<td>Submit a job; it runs at a discount, results later</td>
 </tr>
 <tr>
-<td>Latency-critical, spiky</td>
-<td>Dedicated + warm serverless fallback</td>
-<td>Keep a minimum of warm capacity; overflow to serverless</td>
-<td>You pay for the warm floor</td>
+<td>Latency-critical and spiky</td>
+<td>Per hour, plus a per-token overflow</td>
+<td>Keep a warm floor running; bursts spill to per-token</td>
 </tr>
 </tbody>
 </table>
-<p>Per cloud, concretely:</p>
+<p>How each cloud does it:</p>
 <ul>
-<li><strong>Azure:</strong> serverless pay-as-you-go scales automatically with
-demand. Provisioned Throughput buys fixed capacity (in PTUs) that
-does not scale down — size it to sustained load, and use a
-one-month or one-year reservation to cut the hourly rate. Azure ML
-dedicated endpoints can autoscale between a minimum and maximum
-replica count, which is the middle ground.</li>
-<li><strong>GCP:</strong> the managed API scales on its own. A self-deployed Vertex
-endpoint scales between a minimum and maximum number of GPU nodes —
-but it does not scale to zero, so the minimum node count <em>is</em> your
-idle bill. Set the minimum to zero only if you accept cold starts.</li>
-<li><strong>AWS:</strong> on-demand inference scales automatically. Provisioned
-Throughput buys model units (tokens per minute) billed hourly —
-again, fixed, no scale-down. The useful trick is per-request tiers:
-one application can send urgent calls to the Priority tier (75%
-premium) and background work to Flex (about 50% cheaper), through a
-<code>service_tier</code> parameter. Batch goes to S3 at half price.</li>
+<li><strong>Azure.</strong> Pay-per-token endpoints scale automatically.
+Provisioned Throughput is fixed capacity — size it to sustained
+load, and take a one-month or one-year reservation to cut the
+hourly rate.</li>
+<li><strong>GCP.</strong> The managed API scales itself. A self-deployed endpoint
+scales between a minimum and maximum number of GPU nodes — but it
+does not scale to zero, so the minimum is your idle bill.</li>
+<li><strong>AWS.</strong> On-demand scales itself. Provisioned Throughput buys
+fixed model units, billed hourly. One useful trick: a single
+application can send urgent calls to the Priority tier and
+background work to the cheaper Flex tier, through a <code>service_tier</code>
+setting.</li>
 </ul>
-<p>Scale up when latency or throttling (429s) shows in your metrics, not
-on a calendar. Scale down when the dedicated bill exceeds what
-serverless would have charged for the same tokens — run that
-comparison monthly, because prices move.</p>
+<p>Scale up when latency or 429 errors show up in your metrics. Scale
+down when the hourly bill exceeds what per-token pricing would have
+charged for the same work. Run that comparison once a month.</p>
+<p>Once you have steady traffic, the next step is usually reserved
+capacity, then fine-tuning if your data pays for it. Fine-tuning an
+open model on your own data is where the managed service starts to
+look like a real advantage over a closed API: you get a model that
+knows your domain, at open-model prices, on infrastructure you
+control. All three clouds offer fine-tuning for open models. Azure
+AI Foundry and Vertex AI both support supervised fine-tuning on
+catalog models, with the fine-tuned weights stored in your own
+storage account. AWS SageMaker is the control path when you need
+your own container, your own training loop, or a custom dataset
+pipeline. The fine-tuned model deploys back to the same managed
+endpoint you already have, so the network, identity, and scaling
+setup does not change.</p>
+<p>The question is whether your data is good enough to make
+fine-tuning pay. If your evaluation shows the base model already
+handles your workload well, fine-tuning adds cost without adding
+accuracy. If it does not, fine-tuning on a few thousand examples of
+your own data tends to close the gap faster than prompt engineering
+does. Run the eval before you fine-tune, not after.</p>
 <h2 id="data-the-endpoint-lives-inside-your-virtual-network">Data: the endpoint lives inside your virtual network<a data-heading-anchor="" href="#data-the-endpoint-lives-inside-your-virtual-network" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p>In today’s cloud, “inside the organisation” means inside your
-virtual network. A managed endpoint, set up the right way, is exactly
-that: a resource in your subscription, reachable only from your
-virtual network, pinned to a region you choose. The model runs on
-vendor GPUs — but the endpoint belongs to you, the same way a VM in
-your VNet does. What matters is the boundary, and the boundary is
-yours. Here is how it is put in place.</p>
+<p>In today’s cloud, “inside the organisation” usually means inside
+your virtual network. A managed endpoint, set up with a private
+endpoint, is a resource in your subscription, reachable only from
+your virtual network, pinned to a region you choose. The model runs
+on vendor GPUs, but the endpoint sits inside your boundary — the
+same way a VM in your VNet does. The “data leaves your network”
+objection to managed models is usually based on an older
+architecture where the API was a public URL. That is not how it
+works now.</p>
+<p>Here is how it is put in place:</p>
 <ul>
 <li><strong>Private endpoint (Azure) / VPC endpoint (AWS) / Private Service
-Connect (GCP).</strong> The endpoint gets a private IP address inside your
-virtual network. Your app calls it over that private address.
+Connect (GCP).</strong> The endpoint gets a private IP address inside
+your virtual network. Your app calls it over that private address.
 Traffic never crosses the public internet — no public URL, no
 internet route.</li>
 <li><strong>Private DNS zone.</strong> The endpoint’s name resolves to the private
@@ -243,133 +225,44 @@ regional when a residency rule requires it, and budget the
 premium.</li>
 <li><strong>No training on your data.</strong> Azure, AWS, and Google all state
 they do not use customer prompts or responses to train their
-models. For open weights this is doubly clear: the model files are
-public and identical everywhere, and inference just runs those
+models. For open weights this is straightforward: the model files
+are public and identical everywhere, and inference just runs those
 fixed weights on your prompt. Turn request logging off on day one
 — some observability features log by default unless disabled.</li>
 </ul>
 <p>With these in place, the data stays inside your virtual network
-boundary, in the region you pinned, under your identity. That is the
-same security posture as any other workload you run in the cloud.
-Self-hosting on your own GPU is the next step out — full control of
-the model process itself — but for most teams the VPC-native managed
-endpoint is the right place to start.</p>
-<h2 id="what-managed-actually-means">What “managed” actually means<a data-heading-anchor="" href="#what-managed-actually-means" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p>Five ideas. Everything else on this page builds on them.</p>
-<p><strong>Managed endpoint.</strong> A URL the vendor runs. Nothing to install,
-nothing to patch, no server to keep alive. You send a request with
-proof of who you are; the vendor’s GPUs answer.</p>
-<p><strong>Serverless vs dedicated.</strong> Serverless means pay per call, no server
-for you to manage. The trade: the first call after idle can be slow
-(a “cold start”). Dedicated means always-on capacity you pay for even
-when idle. The trade: predictable, and cheaper when traffic is steady.</p>
-<p><strong>Identity vs API key.</strong> An identity token is a short-lived proof from
-your cloud account — it says who you are, and you can revoke it. An
-API key is a secret string that lives in a config file forever. Use
-the identity token.</p>
-<p><strong>Private networking.</strong> Your prompts never cross the public internet.
-The cloud connects your private network to the endpoint directly. This
-removes the attack surface and the TLS work the local gateway had to
-do.</p>
-<p><strong>Open weights.</strong> The model files themselves are downloadable and free
-to use. The vendor is only hosting them. If you want full control, you
-can download the same files and run them yourself — that is the local
-architecture.</p>
-<h2 id="architecture">Architecture<a data-heading-anchor="" href="#architecture" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p><img src="/images/architectures/cloud-managed.svg" alt="Managed cloud inference: client, managed endpoint, model hosting, identity and private network"></p>
-<table>
-<thead>
-<tr>
-<th>Part</th>
-<th>What it is</th>
-<th>Who operates it</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Client</td>
-<td>Application using an OpenAI-compatible (or provider-native) API</td>
-<td>You</td>
-</tr>
-<tr>
-<td>Managed endpoint</td>
-<td>The API surface: auth, quotas, logging, scaling</td>
-<td>Vendor</td>
-</tr>
-<tr>
-<td>Model hosting</td>
-<td>GPU fleet running the open weights</td>
-<td>Vendor</td>
-</tr>
-<tr>
-<td>Identity</td>
-<td>Cloud identity tokens (Entra ID, IAM, Google credentials)</td>
-<td>You issue, vendor verifies</td>
-</tr>
-<tr>
-<td>Network</td>
-<td>Private endpoints / VPC peering, or public HTTPS</td>
-<td>You configure</td>
-</tr>
-</tbody>
-</table>
-<p>The shape is the same as the local gateway, with the roles reversed: in
-the local architecture <em>you</em> operate the edge and the model. In the
-managed one the vendor operates both, and your design surface moves to
-identity, networking, and governance.</p>
-<h2 id="your-choices">Your choices<a data-heading-anchor="" href="#your-choices" aria-label="Link to this section" tabindex="-1"></a></h2>
-<h3 id="managed-first-self-hosted-only-when-you-need-control">Managed first, self-hosted only when you need control<a data-heading-anchor="" href="#managed-first-self-hosted-only-when-you-need-control" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Default to a managed endpoint. Self-host on cloud VMs only when a
-requirement forces it: a custom runtime, fine-tuned weights that do not
-fit the catalog, or data that cannot leave a VPC.</p>
-<p>Why: a managed endpoint removes GPU provisioning, driver patching, and
-capacity planning — the three most failure-prone parts of the local
-architecture. The moment you self-host on VMs you have rebuilt the local
-architecture with worse networking.</p>
-<h3 id="pin-the-model-version">Pin the model version<a data-heading-anchor="" href="#pin-the-model-version" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Deploy a specific model version, not “latest”. Managed catalogs update
-models. A silent update can change outputs, latency, and cost. Pin the
-version, re-run your evals when you upgrade, and treat upgrades like
-dependency upgrades — deliberately, not by accident.</p>
-<h3 id="keep-the-exit-open">Keep the exit open<a data-heading-anchor="" href="#keep-the-exit-open" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Keep clients on an OpenAI-compatible API and keep prompts and evals
-portable. Managed endpoints differ in pricing, availability, and
-termination policy. The exit cost is the application code. If clients
-speak the standard API, moving clouds is a configuration change. If
-they speak vendor SDKs, it is a rewrite.</p>
-<h2 id="the-three-clouds">The three clouds<a data-heading-anchor="" href="#the-three-clouds" aria-label="Link to this section" tabindex="-1"></a></h2>
-<p>Now that the choices are clear, the clouds are just three ways to buy
-the same shape.</p>
-<table>
-<thead>
-<tr>
-<th>Cloud</th>
-<th>Open-model service</th>
-<th>Deployment models</th>
-<th>Notes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Azure</strong></td>
-<td>Azure AI Foundry model catalog</td>
-<td>Serverless endpoints; dedicated deployments on Azure ML compute</td>
-<td>Strongest story when the rest of the stack is already Azure (Entra ID, private endpoints, Azure Monitor)</td>
-</tr>
-<tr>
-<td><strong>GCP</strong></td>
-<td>Vertex AI Model Garden</td>
-<td>Serverless prediction endpoints; dedicated endpoints on Vertex AI</td>
-<td>Mature model garden with fine-tuning and evaluation tooling built in</td>
-</tr>
-<tr>
-<td><strong>AWS</strong></td>
-<td>Amazon Bedrock; SageMaker JumpStart</td>
-<td>Bedrock managed models (incl. open weights via Marketplace); SageMaker endpoints with custom containers</td>
-<td>Bedrock is the fastest path; SageMaker is the control path when you need your own container or fine-tuning</td>
-</tr>
-</tbody>
-</table>
+boundary, in the region you pinned, under your identity — the same
+security posture as other workloads you run in the cloud.
+Self-hosting on your own GPU gives full control of the model
+process itself, at the cost of running it yourself. For most
+enterprises, the managed endpoint inside your VNet is the right
+balance.</p>
+<h2 id="moving-between-clouds-or-taking-the-model-home">Moving between clouds, or taking the model home<a data-heading-anchor="" href="#moving-between-clouds-or-taking-the-model-home" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Because the weights are public and identical everywhere, what you
+test locally is what runs in the cloud. The OpenAI-compatible API
+layer is what makes this practical: the same client code works
+against a local llama.cpp server, a Bedrock endpoint, a Vertex
+endpoint, or an Azure Foundry endpoint. You change the base URL and
+the credentials. You do not change the request format, the response
+parsing, or the retry logic.</p>
+<p>In practice, put a single API gateway in front of all your model
+calls. OpenRouter is one option. It sits between your application
+and the model providers, and it speaks the OpenAI-compatible API on
+both sides. Your application calls one endpoint. OpenRouter routes
+the call to the provider you name in the request: a Bedrock model,
+a Vertex model, an Azure Foundry model, a local llama.cpp server,
+or any other OpenAI-compatible backend. Switching providers is a
+change to the model identifier in the request body, not a change to
+your client code, your network setup, or your identity
+configuration.</p>
+<p>This is the portability that a closed API does not give you. You
+are not locked to a vendor’s pricing, a vendor’s region, or a
+vendor’s deprecation schedule. If a model gets expensive on one
+cloud, you point the gateway at the same model on another cloud, or
+at a self-hosted copy, and the change is one line in your
+configuration. If a provider retires a model version, you swap the
+identifier. Your application does not know the difference, and it
+does not need to.</p>
 <h2 id="failure-modes">Failure modes<a data-heading-anchor="" href="#failure-modes" aria-label="Link to this section" tabindex="-1"></a></h2>
 <table>
 <thead>
@@ -381,57 +274,42 @@ the same shape.</p>
 </thead>
 <tbody>
 <tr>
-<td>Endpoint throttled or quota hit</td>
-<td>429s from the vendor</td>
+<td>Throttled or quota hit</td>
+<td>429 errors</td>
 <td>Back off, raise the quota, or move steady load to dedicated capacity</td>
 </tr>
 <tr>
 <td>Model version retired</td>
 <td>Endpoint fails, or is silently replaced</td>
-<td>Pin versions; keep a fallback endpoint</td>
+<td>Pin versions and keep a fallback endpoint</td>
 </tr>
 <tr>
-<td>Cold start on serverless</td>
-<td>First request slow, sometimes times out</td>
-<td>Warm-up calls, or dedicated capacity for latency-sensitive paths</td>
+<td>Cold start on per-token endpoints</td>
+<td>First request is slow, sometimes times out</td>
+<td>Warm-up calls help; dedicated capacity helps more for latency-sensitive paths</td>
 </tr>
 <tr>
 <td>Identity misconfiguration</td>
 <td>401 or 403 on every request</td>
-<td>Check the caller’s principal and the endpoint’s access policy, not the app code first</td>
+<td>Check the caller’s principal and the endpoint’s access policy before looking at the app code</td>
 </tr>
 <tr>
 <td>Region outage</td>
-<td>Endpoint unavailable</td>
+<td>Endpoint is unavailable</td>
 <td>Multi-region only if availability requirements demand it</td>
 </tr>
 </tbody>
 </table>
-<h2 id="where-it-grows-next">Where it grows next<a data-heading-anchor="" href="#where-it-grows-next" aria-label="Link to this section" tabindex="-1"></a></h2>
-<ol>
-<li><strong>Prove value on serverless</strong> — validate the model and prompts with
-zero infrastructure.</li>
-<li><strong>Move steady traffic to dedicated</strong> — predictable cost, no cold
-starts, when load is sustained.</li>
-<li><strong>Fine-tune, then decide</strong> — if fine-tuning on your data pays, the
-question becomes whether the vendor’s fine-tuning pipeline fits, or
-whether a self-hosted model is better.</li>
-<li><strong>Hybrid</strong> — hot path on managed, sensitive data on self-hosted.
-The two architectures in this set are complements, not competitors:
-the OpenAI-compatible API is what makes splitting traffic between
-them possible.</li>
-</ol>
-<p>First deployment on each cloud is a console or CLI action, not a build:
-Azure AI Foundry (project, catalog model, endpoint), Vertex AI (Model
-Garden, prediction endpoint), or Amazon Bedrock (enable the model,
-call it with IAM credentials). Start from the vendor docs linked in
-Resources.</p>
+<p>The one to watch most closely is the model version retirement. A
+cloud provider updates a catalog model, and your endpoint now
+points to a different version than the one you tested. Pin the
+version in your configuration, and keep a fallback endpoint on a
+different cloud or a self-hosted copy.</p>
 <h2 id="sources">Sources<a data-heading-anchor="" href="#sources" aria-label="Link to this section" tabindex="-1"></a></h2>
 <p>Prices and scaling rules checked 31 December 2026: AWS Bedrock
 pricing page (US East Ohio); Microsoft Foundry model pricing and
 Azure OpenAI pricing pages; Google Cloud Model Garden pricing pages;
-third-party summaries of Vertex AI Model Garden markup (Spheron,
-Dec 2026) and Bedrock tier pricing (VDF AI, Dec 2026). Re-check
-before budgeting — these rates move.</p>
+third-party summaries of Vertex AI Model Garden markup (Spheron, Dec
+2026) and Bedrock tier pricing (VDF AI, Dec 2026).</p>
   </article>  </main>  <footer class="prism-footer"> <div class="container"> <p style="color: var(--positive-muted); max-width: 70ch;"> <strong>Disclaimer:</strong> All content, code, and model weights on AgentEnterprise are shared strictly for educational and research purposes. Views and implementations are personal and do not represent any employer.
 </p> <p class="mono" style="margin-top: 16px; color: var(--positive-muted);">© 2027 AgentEnterprise — Open models, on-prem.</p> </div> </footer> </body> </html>
