@@ -7,32 +7,253 @@ GPUs, the scaling, keeping it running. A managed service means you pay
 the vendor for hosting, and you just call an API. This page is about
 choosing that well — which cloud, which deployment model, and what you
 give up.</p>
+<p>Prices below are list prices checked on <strong>31 December 2026</strong> (US East /
+US regions, USD per 1M tokens). They change. The cost model is the
+durable part; re-run it with the day’s prices before you commit.</p>
 <h2 id="tldr">TL;DR<a data-heading-anchor="" href="#tldr" aria-label="Link to this section" tabindex="-1"></a></h2>
 <ul>
-<li>Managed = you rent the endpoint, not the GPU. The vendor runs the model
-and the API; you own identity, networking, and governance.</li>
-<li>Serverless for spiky traffic, dedicated deployments for steady load.</li>
-<li>Use cloud identity, not API keys. Use private networking, not public URLs.</li>
+<li>Managed = you rent the endpoint, not the GPU. The vendor runs the
+model and the API; you own identity, networking, and governance.</li>
+<li>Serverless (pay per token) for spiky traffic; dedicated capacity
+(pay per hour) for steady load. The crossover is a calculation, not
+a rule — see the cost model below.</li>
+<li>Scale <strong>per application, not per platform.</strong> One deployment type
+cannot serve a chatty customer app and a nightly batch job well.</li>
+<li>Use cloud identity, not API keys. Use private networking, not public
+URLs.</li>
+<li>Managed means your prompts leave your network and run in the
+vendor’s region. Region pinning and private endpoints control
+<em>where</em> they go; they do not keep data inside your VPC. If data must
+never leave, that is the self-hosted architecture.</li>
 <li>This page is about open weights only, and about architecture — not
-pricing (it changes too fast to print), and not self-hosting on VMs
-(that is the local architecture with a different address).</li>
+self-hosting on VMs (that is the local architecture with a different
+address).</li>
 </ul>
+<h2 id="cost-as-of-31-december-2026">Cost, as of 31 December 2026<a data-heading-anchor="" href="#cost-as-of-31-december-2026" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Three different billing shapes hide behind “managed”. Get the shape
+right first; the model price second.</p>
+<table>
+<thead>
+<tr>
+<th>Cloud</th>
+<th>Service</th>
+<th>Serverless (pay per token)</th>
+<th>Dedicated (pay per hour)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Azure</strong></td>
+<td>Microsoft Foundry</td>
+<td>Pay-as-you-go per token; scales automatically, no idle cost</td>
+<td>Provisioned Throughput Units: about <math><mrow><mn>1</mn><mi>p</mi><mi>e</mi><mi>r</mi><mi>P</mi><mi>T</mi><mi>U</mi><mo>−</mo><mi>h</mi><mi>o</mi><mi>u</mi><mi>r</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>g</mi><mi>l</mi><mi>o</mi><mi>b</mi><mi>a</mi><mi>l</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo separator="true">,</mo></mrow></math>1.10 data zone, $2 regional; reservations discount</td>
+</tr>
+<tr>
+<td><strong>GCP</strong></td>
+<td>Vertex AI Model Garden</td>
+<td>Managed API per token; Google sets the rate for open weights</td>
+<td>Self-deployed endpoint on a GPU you pay for hourly, plus a management fee — about <math><mrow><mn>3.37</mn><mi>/</mi><mi>h</mi><mi>r</mi><mi>a</mi><mi>l</mi><mi>l</mi><mo>−</mo><mi>i</mi><mi>n</mi><mi>f</mi><mi>o</mi><mi>r</mi><mi>a</mi><mi>n</mi><mi>A</mi><mn>10040</mn><mi>G</mi><mi>B</mi><mo separator="true">,</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi></mrow></math>11.27/hr for an H100 80GB</td>
+</tr>
+<tr>
+<td><strong>AWS</strong></td>
+<td>Amazon Bedrock</td>
+<td>On-demand per token, plus Flex (about 50% cheaper) and Priority (75% premium) tiers</td>
+<td>Provisioned Throughput: model units billed hourly, for dedicated capacity and most fine-tuned models</td>
+</tr>
+</tbody>
+</table>
+<p>Open-weight list prices, input / output per 1M tokens:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Azure (Foundry, serverless)</th>
+<th>GCP (Vertex, managed API)</th>
+<th>AWS (Bedrock, on-demand)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gpt-oss-120b</td>
+<td><math><mrow><mn>0.15</mn><mi>/</mi></mrow></math>0.60</td>
+<td>—</td>
+<td><math><mrow><mn>0.15</mn><mi>/</mi></mrow></math>0.60</td>
+</tr>
+<tr>
+<td>gpt-oss-20b</td>
+<td>—</td>
+<td>—</td>
+<td><math><mrow><mn>0.07</mn><mi>/</mi></mrow></math>0.30</td>
+</tr>
+<tr>
+<td>Llama 4 Maverick 17B</td>
+<td>—</td>
+<td>—</td>
+<td><math><mrow><mn>0.24</mn><mi>/</mi></mrow></math>0.97</td>
+</tr>
+<tr>
+<td>Llama 4 Scout 17B</td>
+<td>—</td>
+<td>—</td>
+<td><math><mrow><mn>0.17</mn><mi>/</mi></mrow></math>0.66</td>
+</tr>
+<tr>
+<td>Llama 3.3 70B</td>
+<td>—</td>
+<td>about $1.36 blended</td>
+<td><math><mrow><mn>0.72</mn><mi>/</mi></mrow></math>0.72</td>
+</tr>
+<tr>
+<td>Mistral Large 3</td>
+<td>—</td>
+<td>—</td>
+<td><math><mrow><mn>0.50</mn><mi>/</mi></mrow></math>1.50</td>
+</tr>
+<tr>
+<td>DeepSeek v3.2</td>
+<td>—</td>
+<td>—</td>
+<td><math><mrow><mn>0.62</mn><mi>/</mi></mrow></math>1.85</td>
+</tr>
+</tbody>
+</table>
+<p>Two things jump out. First, the same weights are not the same price
+everywhere: Llama 3.3 70B is about <math><mrow><mn>1.36</mn><mi>/</mi><mi>M</mi><mi>b</mi><mi>l</mi><mi>e</mi><mi>n</mi><mi>d</mi><mi>e</mi><mi>d</mi><mi>o</mi><mi>n</mi><mi>V</mi><mi>e</mi><mi>r</mi><mi>t</mi><mi>e</mi><mi>x</mi><mi>a</mi><mi>n</mi><mi>d</mi></mrow></math>0.72/M each way on Bedrock — roughly a 55% premium over dedicated
+inference providers on Google, and Bedrock’s own markup over those
+providers is larger still on some models. Second, batch pricing halves
+most rates on Bedrock (and exists on Azure too), so a nightly job and a
+live chat app should not share a billing path.</p>
+<h3 id="the-worked-example">The worked example<a data-heading-anchor="" href="#the-worked-example" aria-label="Link to this section" tabindex="-1"></a></h3>
+<p>Take a mid-size deployment: 2 million tokens a day, split 60% input,
+40% output, traffic that spikes 8x during business hours and drops to
+near zero overnight.</p>
+<ul>
+<li><strong>Serverless, Bedrock Llama 3.3 70B:</strong> 1.2M input + 0.8M output at
+<math><mrow><mn>0.72</mn><mi>/</mi><mi>M</mi><mo>=</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo></mrow></math>1.44/day, about $43/month**. No idle cost, cold
+starts on the first call after idle.</li>
+<li><strong>Serverless, Vertex Llama 3.3 70B:</strong> about **<math><mrow><mn>2.72</mn><mi>/</mi><mi>d</mi><mi>a</mi><mi>y</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo><mi>a</mi><mi>t</mi><mi>t</mi><mi>h</mi><mi>e</mi><mi>b</mi><mi>l</mi><mi>e</mi><mi>n</mi><mi>d</mi><mi>e</mi><mi>d</mi></mrow></math>1.36/M — the same workload, 1.9x the price, because of the
+managed-layer markup.</li>
+<li><strong>Dedicated, Vertex self-deployed A100:</strong> about <math><mrow><mn>3.37</mn><mi>/</mi><mi>h</mi><mi>r</mi><mo>=</mo><mi>a</mi><mi>b</mi><mi>o</mi><mi>u</mi><mi>t</mi><mo>∗</mo><mo form="prefix" stretchy="false">∗</mo></mrow></math>2,426/month before serving a single token**, and dedicated
+endpoints do not scale to zero. At $1.36/M you would need roughly
+<strong>59 million tokens a day, every day</strong>, just to break even with the
+managed API.</li>
+</ul>
+<p>The rule of thumb: dedicated capacity only pays when utilisation is
+high and steady. If your GPU sits idle overnight, you are paying rent
+on an empty room. Serverless wins until daily volume is in the tens of
+millions of tokens — then dedicated wins on cost and on latency
+(no cold starts).</p>
+<p>And the floor beneath all of this: a self-hosted 3090 costs
+electricity and patience, not rent. That is the local architecture’s
+whole argument. Managed is what you buy when you do not want to run
+GPUs; it should be priced against that, not against another cloud.</p>
+<h2 id="scaling-per-application-not-per-platform">Scaling: per application, not per platform<a data-heading-anchor="" href="#scaling-per-application-not-per-platform" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Scaling in a managed service is not one knob. It is three different
+mechanisms, and the right one depends on the application’s traffic
+shape. Deploy each application to its own endpoint, with its own
+scaling rule — do not run a spiky customer app and a nightly batch job
+off one deployment.</p>
+<table>
+<thead>
+<tr>
+<th>Application shape</th>
+<th>Deployment</th>
+<th>Scaling rule</th>
+<th>What you trade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer chat, bursts, latency matters</td>
+<td>Serverless / on-demand</td>
+<td>Vendor auto-scales; no replicas to manage</td>
+<td>Cold start after idle; per-token price at steady load</td>
+</tr>
+<tr>
+<td>Steady throughput, predictable load</td>
+<td>Dedicated (PTU on Azure, Provisioned Throughput on Bedrock, self-deployed endpoint on Vertex)</td>
+<td>Fixed capacity, sized to peak; scale by adding units, not by waiting</td>
+<td>Pays when idle; no scale-to-zero</td>
+</tr>
+<tr>
+<td>Nightly batch, offline jobs</td>
+<td>Batch / Flex tier</td>
+<td>Submit a job; vendor runs it at a discount</td>
+<td>Results arrive later; no real-time guarantee</td>
+</tr>
+<tr>
+<td>Latency-critical, spiky</td>
+<td>Dedicated + warm serverless fallback</td>
+<td>Keep a minimum of warm capacity; overflow to serverless</td>
+<td>You pay for the warm floor</td>
+</tr>
+</tbody>
+</table>
+<p>Per cloud, concretely:</p>
+<ul>
+<li><strong>Azure:</strong> serverless pay-as-you-go scales automatically with
+demand. Provisioned Throughput buys fixed capacity (in PTUs) that
+does not scale down — size it to sustained load, and use a
+one-month or one-year reservation to cut the hourly rate. Azure ML
+dedicated endpoints can autoscale between a minimum and maximum
+replica count, which is the middle ground.</li>
+<li><strong>GCP:</strong> the managed API scales on its own. A self-deployed Vertex
+endpoint scales between a minimum and maximum number of GPU nodes —
+but it does not scale to zero, so the minimum node count <em>is</em> your
+idle bill. Set the minimum to zero only if you accept cold starts.</li>
+<li><strong>AWS:</strong> on-demand inference scales automatically. Provisioned
+Throughput buys model units (tokens per minute) billed hourly —
+again, fixed, no scale-down. The useful trick is per-request tiers:
+one application can send urgent calls to the Priority tier (75%
+premium) and background work to Flex (about 50% cheaper), through a
+<code>service_tier</code> parameter. Batch goes to S3 at half price.</li>
+</ul>
+<p>Scale up when latency or throttling (429s) shows in your metrics, not
+on a calendar. Scale down when the dedicated bill exceeds what
+serverless would have charged for the same tokens — run that
+comparison monthly, because prices move.</p>
+<h2 id="data-where-your-prompts-actually-go">Data: where your prompts actually go<a data-heading-anchor="" href="#data-where-your-prompts-actually-go" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>This is the part vendors phrase carefully. Be precise about it.</p>
+<ul>
+<li><strong>Prompts leave your network.</strong> A managed endpoint runs on the
+vendor’s GPUs, in the vendor’s region. Private endpoints and VPC
+peering stop the traffic crossing the <em>public</em> internet, but the
+inference still happens off your hardware.</li>
+<li><strong>Region pinning controls where, not whether.</strong> Global routing is
+cheapest (about 10% cheaper than regional on Bedrock and Vertex);
+a regional endpoint keeps inference inside one region or a
+geographic area. Pick regional when a data-residency rule requires
+it, and budget the premium.</li>
+<li><strong>No training on your data, by contract.</strong> Azure, GCP, and AWS all
+state they do not use customer prompts or responses to train their
+models. Logging is separate: request logging can be switched on or
+off, and some features (observability, evaluations) log by default
+unless you disable them. Check the logging defaults on day one.</li>
+<li><strong>Identity is the boundary.</strong> Cloud identity tokens (Entra ID, IAM
+roles, Google credentials) give per-user attribution and instant
+revocation. An API key in a config file gives neither.</li>
+</ul>
+<p>If a rule says data must never leave your network or your VPC, managed
+inference is disqualified — that is what the local architecture is
+for. Managed is the choice when data may leave, provided it lands in
+a region you approve, over a private path, with logging off.</p>
 <h2 id="what-managed-actually-means">What “managed” actually means<a data-heading-anchor="" href="#what-managed-actually-means" aria-label="Link to this section" tabindex="-1"></a></h2>
 <p>Five ideas. Everything else on this page builds on them.</p>
-<p><strong>Managed endpoint.</strong> A URL the vendor runs. Nothing to install, nothing
-to patch, no server to keep alive. You send a request with proof of
-who you are; the vendor’s GPUs answer.</p>
+<p><strong>Managed endpoint.</strong> A URL the vendor runs. Nothing to install,
+nothing to patch, no server to keep alive. You send a request with
+proof of who you are; the vendor’s GPUs answer.</p>
 <p><strong>Serverless vs dedicated.</strong> Serverless means pay per call, no server
 for you to manage. The trade: the first call after idle can be slow
 (a “cold start”). Dedicated means always-on capacity you pay for even
 when idle. The trade: predictable, and cheaper when traffic is steady.</p>
 <p><strong>Identity vs API key.</strong> An identity token is a short-lived proof from
-your cloud account — it says who you are, and you can revoke it. An API
-key is a secret string that lives in a config file forever. Use the
-identity token.</p>
+your cloud account — it says who you are, and you can revoke it. An
+API key is a secret string that lives in a config file forever. Use
+the identity token.</p>
 <p><strong>Private networking.</strong> Your prompts never cross the public internet.
 The cloud connects your private network to the endpoint directly. This
-removes the attack surface and the TLS work the local gateway had to do.</p>
+removes the attack surface and the TLS work the local gateway had to
+do.</p>
 <p><strong>Open weights.</strong> The model files themselves are downloadable and free
 to use. The vendor is only hosting them. If you want full control, you
 can download the same files and run them yourself — that is the local
@@ -88,27 +309,6 @@ fit the catalog, or data that cannot leave a VPC.</p>
 capacity planning — the three most failure-prone parts of the local
 architecture. The moment you self-host on VMs you have rebuilt the local
 architecture with worse networking.</p>
-<h3 id="serverless-for-spiky-traffic-dedicated-for-steady-load">Serverless for spiky traffic, dedicated for steady load<a data-heading-anchor="" href="#serverless-for-spiky-traffic-dedicated-for-steady-load" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Serverless has zero idle cost and instant availability, but cold
-starts and per-request pricing punish steady load. Dedicated capacity
-costs when idle but is predictable, and usually cheaper at sustained
-throughput. The crossover depends on your traffic shape, not on vendor
-marketing.</p>
-<h3 id="identity-not-api-keys">Identity, not API keys<a data-heading-anchor="" href="#identity-not-api-keys" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Authenticate with cloud identity — Entra ID, Google credentials, IAM
-roles — not long-lived API keys. Identity gives per-user attribution,
-short-lived tokens, and revocation through the identity provider. An
-API key is a secret that lives in config files forever. This is the
-managed equivalent of the gateway’s token check, and it is strictly
-better, because the platform already solved it.</p>
-<h3 id="private-networking-by-default">Private networking by default<a data-heading-anchor="" href="#private-networking-by-default" aria-label="Link to this section" tabindex="-1"></a></h3>
-<p>Reach the endpoint through a private endpoint or VPC connection
-wherever the platform supports it. Every public endpoint is an attack
-surface and a data-egress path. Private networking keeps prompts inside
-your network boundary and removes the TLS and rate-limiting work the
-local gateway had to do — the platform does it. If you cannot use
-private networking, you have reintroduced the hardening problem on top
-of a managed service.</p>
 <h3 id="pin-the-model-version">Pin the model version<a data-heading-anchor="" href="#pin-the-model-version" aria-label="Link to this section" tabindex="-1"></a></h3>
 <p>Deploy a specific model version, not “latest”. Managed catalogs update
 models. A silent update can change outputs, latency, and cost. Pin the
@@ -153,22 +353,6 @@ the same shape.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="what-this-gives-up">What this gives up<a data-heading-anchor="" href="#what-this-gives-up" aria-label="Link to this section" tabindex="-1"></a></h2>
-<ul>
-<li><strong>You rent capacity, not control.</strong> You cannot patch the runtime,
-choose the quantization, or inspect the KV cache. If a model
-misbehaves, your options are: change prompts, change models, or
-self-host.</li>
-<li><strong>Data residency is a negotiation.</strong> Prompts go to the vendor’s
-region and may be logged. Private networking and region pinning
-mitigate this; they do not eliminate it. Some data simply should not
-use managed inference — for that, the local architecture exists.</li>
-<li><strong>Cost surprises.</strong> Serverless pricing per token is easy to
-underestimate at scale; dedicated capacity bills whether used or not.
-Set quotas and budgets on day one.</li>
-<li><strong>Catalog lag and availability.</strong> The model you want may not be in
-the catalog, or not in your region. Check before designing around it.</li>
-</ul>
 <h2 id="failure-modes">Failure modes<a data-heading-anchor="" href="#failure-modes" aria-label="Link to this section" tabindex="-1"></a></h2>
 <table>
 <thead>
@@ -225,5 +409,12 @@ Azure AI Foundry (project, catalog model, endpoint), Vertex AI (Model
 Garden, prediction endpoint), or Amazon Bedrock (enable the model,
 call it with IAM credentials). Start from the vendor docs linked in
 Resources.</p>
+<h2 id="sources">Sources<a data-heading-anchor="" href="#sources" aria-label="Link to this section" tabindex="-1"></a></h2>
+<p>Prices and scaling rules checked 31 December 2026: AWS Bedrock
+pricing page (US East Ohio); Microsoft Foundry model pricing and
+Azure OpenAI pricing pages; Google Cloud Model Garden pricing pages;
+third-party summaries of Vertex AI Model Garden markup (Spheron,
+Dec 2026) and Bedrock tier pricing (VDF AI, Dec 2026). Re-check
+before budgeting — these rates move.</p>
   </article>  </main>  <footer class="prism-footer"> <div class="container"> <p style="color: var(--positive-muted); max-width: 70ch;"> <strong>Disclaimer:</strong> All content, code, and model weights on AgentEnterprise are shared strictly for educational and research purposes. Views and implementations are personal and do not represent any employer.
 </p> <p class="mono" style="margin-top: 16px; color: var(--positive-muted);">© 2027 AgentEnterprise — Open models, on-prem.</p> </div> </footer> </body> </html>
